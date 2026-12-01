@@ -1,38 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
 import * as cheerio from "cheerio";
 import { fetchText, truncate } from "./scraper";
 import { getStore } from "./store";
 import { cheapJson } from "./llm";
 import type { Article, DailyBrief } from "./types";
-
-const MODEL = "claude-opus-5-5";
-
-let client: Anthropic | null = null;
-function anthropic(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Falta ANTHROPIC_API_KEY");
-  return (client ??= new Anthropic());
-}
-
-/**
- * Pide a Claude una respuesta JSON que cumpla `schema`.
- * Usa el fallback del lado del servidor para que un rechazo del modelo principal
- * se reintente automáticamente con otro modelo.
- */
-async function askJson<T>(system: string, prompt: string, schema: Record<string, unknown>, effort: "low" | "medium" | "high"): Promise<T> {
-  const res = await anthropic().beta.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system,
-    output_config: { effort, format: { type: "json_schema", schema } },
-    messages: [{ role: "user", content: prompt }],
-  });
-  if (res.stop_reason === "refusal") throw new Error("El modelo rechazó la solicitud");
-  if (res.stop_reason === "max_tokens") throw new Error("La respuesta quedó cortada (max_tokens)");
-  const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-  return JSON.parse(text) as T;
-}
 
 /** Fecha YYYY-MM-DD en horario de Argentina */
 export function arDate(d = new Date()): string {
@@ -42,19 +12,6 @@ export function arDate(d = new Date()): string {
 export function yesterdayAR(): string {
   return arDate(new Date(Date.now() - 86400000));
 }
-
-const BRIEF_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["title", "bullets", "text", "script", "article_ids"],
-  properties: {
-    title: { type: "string", description: "Titular del resumen, máx. 90 caracteres" },
-    bullets: { type: "array", items: { type: "string" }, description: "5 a 8 puntos clave, una oración cada uno" },
-    text: { type: "string", description: "Resumen en 3 a 6 párrafos separados por una línea en blanco" },
-    script: { type: "string", description: "Guion para locución de 90 a 120 segundos, sin símbolos ni viñetas, números escritos para leerse en voz alta" },
-    article_ids: { type: "array", items: { type: "string" }, description: "ids de las notas usadas" },
-  },
-} as const;
 
 export async function generateBrief(date = yesterdayAR()): Promise<DailyBrief> {
   const store = await getStore();
@@ -76,11 +33,8 @@ export async function generateBrief(date = yesterdayAR()): Promise<DailyBrief> {
     "Agrupá temas repetidos y ordená por relevancia para el sector energético argentino. " +
     "El guion es para una locutora o un avatar: frases cortas, comenzá con un saludo y la fecha, cerrá con \"Esto fue el resumen de Código Energía\".";
   type BriefOut = Omit<DailyBrief, "id" | "date" | "created_at">;
-  // con clave de Anthropic se usa Claude (una vez por día); si no, la IA económica (Gemini).
   // Si la IA no está disponible (sin cuota, caída), se arma igual un resumen con los titulares para no quedarse sin resumen ni audio.
-  const viaAi = async (): Promise<BriefOut> => process.env.ANTHROPIC_API_KEY
-    ? await askJson<BriefOut>(settings.brief_prompt, task, BRIEF_SCHEMA, "medium")
-    : await cheapJson<BriefOut>(
+  const viaAi = () => cheapJson<BriefOut>(
         `${settings.brief_prompt}\nRespondé solo con JSON con estas claves: title (titular, máx. 90 caracteres), bullets (5 a 8 oraciones), ` +
           "text (3 a 6 párrafos separados por una línea en blanco), script (guion de locución de 90 a 120 segundos, sin símbolos, números escritos para leerse en voz alta), " +
           "article_ids (ids de las notas usadas).",
@@ -90,7 +44,8 @@ export async function generateBrief(date = yesterdayAR()): Promise<DailyBrief> {
   let out: BriefOut;
   try {
     out = await viaAi();
-  } catch {
+  } catch (e) {
+    console.error("resumen diario sin IA:", e instanceof Error ? e.message : e);
     out = headlinesBrief(date, articles, catName);
   }
   out.bullets ??= [];
@@ -155,16 +110,6 @@ export function extractArticleText(html: string): string {
     .filter((t) => t.length > 60);
   return paras.join("\n\n").slice(0, 12000);
 }
-
-const REWRITE_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["summary", "body"],
-  properties: {
-    summary: { type: "string", description: "Copete de una o dos oraciones, máx. 280 caracteres" },
-    body: { type: "string", description: "Nota de 3 a 6 párrafos breves separados por una línea en blanco" },
-  },
-} as const;
 
 /**
  * Escribe copete y resumen propios a partir de la nota original, citando el medio.

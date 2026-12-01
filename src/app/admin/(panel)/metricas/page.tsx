@@ -128,6 +128,11 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
       </div>
 
       <div className="card p-5 text-sm text-muted">
+        <h2 className="font-bold text-ink">Cómo se cuentan las lecturas</h2>
+        <p className="mb-6 mt-2">
+          Una lectura es alguien con la nota a la vista 5 segundos o más, una vez por día. No cuentan bots, recargas, precargas ni las visitas del equipo
+          con sesión iniciada en el back office.
+        </p>
         <h2 className="font-bold text-ink">Visitas, países y dispositivos</h2>
         <p className="mt-2">
           El tráfico general del sitio lo mide <b>Vercel Web Analytics</b> (ya está instalado en el sitio). Para verlo: Vercel → proyecto codigo-energia →

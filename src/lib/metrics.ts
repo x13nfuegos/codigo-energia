@@ -12,7 +12,14 @@ export async function getMetrics(days = 30) {
   const store = await getStore();
   const settings = await store.getSettings();
   const since = new Date(Date.now() - days * 86400000).toISOString();
-  const articles = await store.queryArticles({ since, limit: 1000 });
+  // Supabase devuelve como mucho 1000 filas por consulta: se pide por páginas para no subcontar los períodos largos
+  const byId = new Map<string, Article>();
+  for (let offset = 0; ; offset += 1000) {
+    const page = await store.queryArticles({ since, limit: 1000, offset });
+    for (const a of page) byId.set(a.id, a);
+    if (page.length < 1000) break;
+  }
+  const articles = [...byId.values()];
   const catName = Object.fromEntries(settings.categories.map((c) => [c.slug, c.name]));
 
   const group = (key: (a: Article) => string, label: (k: string) => string): Row[] => {

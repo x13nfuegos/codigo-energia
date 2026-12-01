@@ -449,7 +449,7 @@ async function doScrape(onlySourceId?: string): Promise<ScrapeResult> {
     insertedAll.push(...inserted);
   }
 
-  if (settings.ai_rewrite_auto && (process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY)) {
+  if (settings.ai_rewrite_auto && (await import("./llm")).cheapProvider()) {
     const { rewriteArticle } = await import("./ai");
     for (const a of insertedAll.slice(0, 5)) {
       try {

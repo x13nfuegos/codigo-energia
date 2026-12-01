@@ -2,6 +2,7 @@ import { arDate, generateBrief, yesterdayAR } from "./ai";
 import { refreshIndicators } from "./indicators";
 import { checkBriefVideo, generateBriefAudio, requestBriefVideo } from "./media";
 import { tryLock, withLock } from "./lock";
+import { cheapProvider } from "./llm";
 import { runScrape } from "./scraper";
 import { getStore } from "./store";
 import type { DailyBrief } from "./types";
@@ -98,7 +99,7 @@ export async function maybeRefresh() {
     }
 
     const hourAR = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Argentina/Buenos_Aires", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-    if ((process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY) && hourAR >= s.brief_hour && !(await store.get("briefs", yesterdayAR()))) {
+    if (cheapProvider() && hourAR >= s.brief_hour && !(await store.get("briefs", yesterdayAR()))) {
       await runDailyBrief().catch(() => undefined);
     } else if (s.brief_audio && process.env.ELEVENLABS_API_KEY && ago(s.audio_status?.at) >= 60) {
       // el resumen ya existe pero el audio falló o nunca se hizo: se reintenta cada hora

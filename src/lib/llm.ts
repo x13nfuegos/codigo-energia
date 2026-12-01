@@ -2,16 +2,14 @@ import Anthropic from "@anthropic-ai/sdk";
 
 /**
  * IA económica para tareas cortas (resumen de cada nota).
- * Proveedor: AI_PROVIDER=gemini|anthropic (si no se define, se usa el que tenga clave; Gemini primero por costo).
+ * Presupuesto cero: solo se usa Gemini. Anthropic es pago y se activa únicamente con AI_PROVIDER=anthropic
+ * (cargar la clave sola no alcanza, para que nunca se gaste por accidente).
  * Modelo: AI_MODEL (por defecto gemini-3.8-flash o claude-haiku-4-5).
  */
 export function cheapProvider(): "gemini" | "anthropic" | null {
   const p = process.env.AI_PROVIDER?.toLowerCase();
-  if (p === "gemini" && process.env.GEMINI_API_KEY) return "gemini";
   if (p === "anthropic" && process.env.ANTHROPIC_API_KEY) return "anthropic";
-  if (process.env.GEMINI_API_KEY) return "gemini";
-  if (process.env.ANTHROPIC_API_KEY) return "anthropic";
-  return null;
+  return process.env.GEMINI_API_KEY ? "gemini" : null;
 }
 
 /** Extrae el primer objeto JSON de la respuesta (tolera texto o ```json alrededor). */

@@ -1,3 +1,4 @@
+import { cheapProvider } from "@/lib/llm";
 import Link from "next/link";
 import { Flash, type FlashParams } from "@/components/admin/Flash";
 import { Submit } from "@/components/admin/Submit";
@@ -22,7 +23,7 @@ export default async function Dashboard({ searchParams }: { searchParams: FlashP
     ["Base de datos", store.kind === "supabase" ? "Supabase" : "Archivo local (solo desarrollo)", store.kind === "supabase"],
     ["Clave de administración", process.env.ADMIN_PASSWORD ? "configurada" : "falta", !!process.env.ADMIN_PASSWORD],
     ["Cron (CRON_SECRET)", process.env.CRON_SECRET ? "configurado" : "falta", !!process.env.CRON_SECRET],
-    ["IA", process.env.GEMINI_API_KEY ? "Gemini" + (process.env.ANTHROPIC_API_KEY ? " + Anthropic" : "") : process.env.ANTHROPIC_API_KEY ? "Anthropic" : "falta: sin resúmenes con IA", !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY)],
+    ["IA", cheapProvider() === "anthropic" ? "Claude (pago)" : cheapProvider() ? "Gemini" : "falta: sin resúmenes con IA", !!cheapProvider()],
     ["Audio (ElevenLabs)", process.env.ELEVENLABS_API_KEY ? "configurado" : "falta", !!process.env.ELEVENLABS_API_KEY],
     ["Video (HeyGen)", process.env.HEYGEN_API_KEY ? "configurado" : "falta", !!process.env.HEYGEN_API_KEY],
   ] as const;
