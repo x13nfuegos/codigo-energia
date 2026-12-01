@@ -89,7 +89,7 @@ export async function maybeRefresh() {
     // cada tarea toma su lock entre instancias: con varias instancias activas, la hace una sola
     if (ago(s.last_indicators_at) >= s.indicators_every_min) tasks.push(withLock("indicators", 3 * 60000, () => refreshIndicators({ fast: true })));
     if (ago(s.last_scrape_at) >= s.scrape_every_min) tasks.push(runScrape());
-    await Promise.allSettled(tasks);
+    for (const r of await Promise.allSettled(tasks)) if (r.status === "rejected") console.error("maybeRefresh: tarea fallida", r.reason);
     // verificación de fotos: como mucho cada 10 minutos en todo el sitio (el lock no se libera, vence solo).
     // Primero un control en memoria, para no consultar la base en cada visita.
     if (Date.now() - lastPhotoTry > 10 * 60000 && (lastPhotoTry = Date.now()) && (await tryLock("photos", 10 * 60000).catch(() => null))) {

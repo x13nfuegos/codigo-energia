@@ -3,13 +3,19 @@ import { DEFAULT_INDICATORS, DEFAULT_MAP_POINTS, DEFAULT_SECTIONS, DEFAULT_SETTI
 import type { Article, ArticleQuery, Settings, TableName, Tables } from "../types";
 import type { Store } from "./index";
 
+/**
+ * React memoriza los GET idénticos dentro de un mismo render, y eso incluye las tareas de after(): sin esto, releer
+ * la configuración devuelve la copia vieja y el compare-and-swap nunca acierta. Un fetch con `signal` no se memoriza.
+ */
+const freshFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? new AbortController().signal });
+
 export class SupabaseStore implements Store {
   readonly kind = "supabase" as const;
   private sb: SupabaseClient;
   private seeded: Promise<void> | null = null;
 
   constructor(url: string, key: string) {
-    this.sb = createClient(url, key, { auth: { persistSession: false } });
+    this.sb = createClient(url, key, { auth: { persistSession: false }, global: { fetch: freshFetch } });
   }
 
   private check<T>(res: { data: T; error: { message: string } | null }): T {
